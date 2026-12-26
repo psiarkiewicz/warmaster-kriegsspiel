@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="referrer" content="no-referrer" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none';" />
+  <title>Warmaster Revolution — Kriegsspiel Campaign Sandbox</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header & Controls Bar -->
+    <header class="card header-bar">
+      <div class="header-group">
+        <div class="brand">
+          <h1>WMR Kriegsspiel Sandbox <span class="badge-ver">v0.4</span></h1>
+          <p class="subtitle">Continuous km map · 24h Ticks · 5 km ZOC Pinning · 1,000 pt Min · Locked Scouts</p>
+        </div>
+        <div class="divider" aria-hidden="true"></div>
+        <label class="field-inline">
+          <span class="muted">Theater</span>
+          <select id="mapSelect" class="control">
+            <option value="ostermark">Ostermark &amp; Sylvania</option>
+            <option value="marienburg">Marienburg &amp; Reikland</option>
+          </select>
+        </label>
+        <label class="field-inline">
+          <span class="muted">Width</span>
+          <input id="scaleSlider" type="range" min="100" max="240" step="10" value="160" />
+          <span id="scaleReadout" class="mono strong">160 km</span>
+        </label>
+      </div>
+
+      <div class="header-group">
+        <div class="segmented" role="group" aria-label="Map perspective">
+          <button type="button" data-view="umpire" class="view-btn is-active">Umpire</button>
+          <button type="button" data-view="blue" class="view-btn">Order (Blue)</button>
+          <button type="button" data-view="red" class="view-btn">Chaos (Red)</button>
+        </div>
+        <div class="clock-controls">
+          <span id="clockBadge" class="clock-pill mono">Day 1 · 00:00</span>
+          <button type="button" id="playDayBtn" class="btn btn-primary">▶ Play 24h Day</button>
+          <button type="button" id="stepHourBtn" class="btn btn-ghost mono" title="Advance exactly 1 hourly tick">+1h</button>
+          <button type="button" id="resetBtn" class="btn btn-ghost">Reset</button>
+          <button type="button" id="rulesBtn" class="btn btn-ghost" title="Quick Campaign Rules Reference">Rules</button>
+          <button type="button" id="themeBtn" class="btn btn-ghost" title="Toggle Dark / Light Theme">☀ / ☾</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="workspace-grid">
+      <!-- Left Map & Dispatch Column -->
+      <section class="map-column">
+        <div class="card toolbar-bar">
+          <div class="check-group">
+            <label class="check-item" title="Draw a 10 km × 10 km coordinate grid over the map">
+              <input id="toggleGrid" type="checkbox" checked />
+              <span>10 km Grid</span>
+            </label>
+            <label class="check-item" title="Show each column's 5 km Zone of Control (Pinning) ring">
+              <input id="toggleZoc" type="checkbox" checked />
+              <span>5 km ZOC</span>
+            </label>
+            <label class="check-item" title="Show terrain-clipped scouting LOS polygons">
+              <input id="toggleAllLos" type="checkbox" checked />
+              <span>LOS Cones</span>
+            </label>
+            <label class="check-item" title="Tint Forest (-50% LOS, 2x march), Mountains (-75% LOS, 4x march), and Water">
+              <input id="toggleTerrain" type="checkbox" />
+              <span>Terrain Zones</span>
+            </label>
+            <label class="check-item" title="Drag across the map to measure km and march days">
+              <input id="toggleRuler" type="checkbox" />
+              <span>Ruler</span>
+            </label>
+          </div>
+          <div class="preset-group">
+            <span class="muted">Presets:</span>
+            <button type="button" data-preset="standard" class="btn btn-chip preset-btn">2k/2k/1k</button>
+            <button type="button" data-preset="balanced" class="btn btn-chip preset-btn">1.5k/1.5k/2k</button>
+            <button type="button" data-preset="pursuit" class="btn btn-chip preset-btn">Demo: Chase &amp; Pin</button>
+            <button type="button" data-preset="ambush" class="btn btn-chip preset-btn">Demo: Clash</button>
+          </div>
+        </div>
+
+        <div class="card map-frame">
+          <div class="tick-strip">
+            <div class="tick-progress-wrap">
+              <span class="muted mono">24h Tick:</span>
+              <div class="progress-track">
+                <div id="hourBar" class="progress-fill"></div>
+              </div>
+              <span id="hourText" class="mono">0 / 24h</span>
+            </div>
+            <label class="field-inline">
+              <span class="muted">Speed</span>
+              <select id="speedSelect" class="control control-sm mono">
+                <option value="220">Slow</option>
+                <option value="110" selected>Normal</option>
+                <option value="45">Fast</option>
+              </select>
+            </label>
+          </div>
+
+          <canvas id="mapCanvas" class="map-canvas"></canvas>
+
+          <div class="map-status">
+            <span id="hoverTelemetry" class="mono">Click a column to select · Click map to plot its daily march order</span>
+            <span class="legend">
+              <span class="legend-item"><span class="swatch swatch-open"></span>Open (1×)</span>
+              <span class="legend-item"><span class="swatch swatch-forest"></span>Forest (2× / −50% LOS)</span>
+              <span class="legend-item"><span class="swatch swatch-mtn"></span>Mtn (4× / −75% LOS)</span>
+            </span>
+          </div>
+        </div>
+
+        <div class="card dispatch-card">
+          <div class="section-head">
+            <h2>Umpire Dispatch &amp; Intelligence Log</h2>
+            <span id="encounterBanner" class="status-banner"></span>
+          </div>
+          <div id="dispatchLog" class="dispatch-log"></div>
+        </div>
+      </section>
+
+      <!-- Right Sidebar -->
+      <aside class="sidebar-column">
+        <div id="pinCard" class="card card-alert is-hidden"></div>
+        <div id="encounterCard" class="card card-warn is-hidden"></div>
+
+        <div class="card roster-card">
+          <div class="section-head">
+            <h2>Theater Columns (5,000 pt Pool)</h2>
+            <span id="poolTotals" class="mono muted"></span>
+          </div>
+          <div id="columnList" class="column-list"></div>
+        </div>
+
+        <div id="inspectorCard" class="card inspector-card"></div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Native HTML <dialog> Rules Quick-Reference -->
+  <dialog id="rulesDialog" class="rules-dialog">
+    <div class="dialog-head">
+      <h2>WMR Kriegsspiel — Quick Rules Summary (v0.4)</h2>
+      <button type="button" id="closeRulesBtn" class="btn btn-ghost">Close</button>
+    </div>
+    <div class="dialog-body">
+      <ul>
+        <li><strong>Fixed Force Pool, No 4X Snowball:</strong> Each side commands <code>5,000 pts</code> split freely into columns (minimum <code>1,000 pts</code>). Columns are point budgets—build any legal WMR army list right before battle, except for your <strong>Locked Generals</strong> and <strong>Locked Scout Units</strong>.</li>
+        <li><strong>Locked Scouts &amp; Diminishing LOS:</strong> Commit real scout units (e.g., Harpies <code>2 SP</code>, Marauder Horse / Pistoliers <code>2 SP</code>, Rangers <code>1 SP</code>) to generate sight range. Those exact units must be fielded and act as tabletop scouts. Per cardinal direction (N/S/E/W): <code>+20 / +15 / +10 / +5 km</code> (max <code>50 km</code>); spread 360° in <code>1/4</code> steps (<code>5 / 3.75 / 2.5 / 1.25 km</code> per SP).</li>
+        <li><strong>Terrain Impact:</strong> Open ground = <code>20 km/day</code> march, <code>100%</code> LOS. Forest = <code>2×</code> march cost, <code>−50%</code> LOS. Mountains = <code>4×</code> march cost, <code>−75%</code> LOS.</li>
+        <li><strong>24-Hour Ticks &amp; 5 km ZOC Pinning:</strong> Days resolve hour-by-hour so faster columns overtake slower ones mid-day. Entering within <code>5 km</code> of an enemy immediately <strong>Pins</strong> both forces; commanders must choose <strong>Give Battle</strong>, <strong>Withdraw</strong>, or <strong>Fortify</strong>.</li>
+        <li><strong>Playable Asymmetric Battles (≤ 2:1 Cap):</strong> No tabletop game exceeds <code>2:1</code>. Marching columns arrive in <strong>Staggered Waves</strong> (<code>Forced March</code> adds <code>+1</code> turn delay), superior scouting grants <strong>Refuse Battle</strong> / deployment choice, and nearby friendly columns within <code>18 km</code> converge onto their true compass flank edge on Turns <code>2–4</code>.</li>
+      </ul>
+    </div>
+  </dialog>
+
+  <script src="./app.js" defer></script>
+</body>
+</html>
