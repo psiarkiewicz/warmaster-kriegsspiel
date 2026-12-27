@@ -5,17 +5,17 @@
 
 const FACTION_TRAITS = {
   standard: {
-    label: "Standard (Road 0.5× · Forest 3× · Mtn Impassable)",
+    label: "Standard (Road 0.5× · Forest 3× · No Mtn)",
     short: "Standard",
     costs: { R: 0.5, O: 1.0, H: 1.5, P: 1.5, F: 3.0, S: 3.0, M: Infinity, W: 3.0 }
   },
   forest: {
-    label: "Wood Elves / Beastmen (Forest 1.0× · Road 1.0×)",
+    label: "Wood Elves / Beastmen (Forest 1× · Road 1×)",
     short: "Forest-Born",
     costs: { R: 1.0, O: 1.0, H: 1.5, P: 1.5, F: 1.0, S: 3.0, M: Infinity, W: 3.0 }
   },
   mountain: {
-    label: "Dwarfs / Orcs (Mountains 1.5× · Road 0.8×)",
+    label: "Dwarfs / Orcs (Mtn 1.5× · Road 0.8×)",
     short: "Mountain-Born",
     costs: { R: 0.8, O: 1.0, H: 1.5, P: 1.5, F: 3.0, S: 3.0, M: 1.5, W: 3.0 }
   },
@@ -1129,8 +1129,9 @@ function renderCanvas() {
     ctx.restore();
   }
 
-  // Collect all labels for pass-2 de-collided rendering on top of circles
+  // Collect all labels and token circle bounds for pass-2 de-collided rendering
   const pendingTags = [];
+  const placedBoxes = [];
 
   // Enemy Sightings & Ghost Markers
   if (visibleSide) {
@@ -1184,6 +1185,7 @@ function renderCanvas() {
     ctx.textBaseline = "middle";
     ctx.fillText((eff / 1000).toFixed(1) + "k", px, py);
     ctx.restore();
+    placedBoxes.push({ x: px - 15, y: py - 15, w: 30, h: 30 });
 
     const sp = columnTotalSP(col);
     const modeTag = col.posture === "forced" ? "BLIND" : `${sp}SP`;
@@ -1218,8 +1220,7 @@ function renderCanvas() {
     });
   }
 
-  // Pass 2: De-collided Map Tags drawn above all tokens
-  const placedBoxes = [];
+  // Pass 2: De-collided Map Tags drawn above all tokens (avoiding both tags & token circles)
   ctx.font = "600 11px system-ui, sans-serif";
   pendingTags.sort((a, b) => b.prio - a.prio);
   for (const tag of pendingTags) {
@@ -1227,8 +1228,7 @@ function renderCanvas() {
     const th = 18;
     const rx = Math.max(4, Math.min(cssW - tw - 4, tag.x - tw / 2));
     let ry = Math.max(4, Math.min(cssH - th - 44, tag.y - th / 2));
-    // Nudge vertically if colliding with an already placed tag
-    for (let attempt = 0; attempt < 6; attempt++) {
+    for (let attempt = 0; attempt < 8; attempt++) {
       const hit = placedBoxes.some(b => rx < b.x + b.w + 2 && rx + tw + 2 > b.x && ry < b.y + b.h + 2 && ry + th + 2 > b.y);
       if (!hit) break;
       const step = (attempt % 2 === 0 ? 1 : -1) * (Math.floor(attempt / 2) + 1) * (th + 3);

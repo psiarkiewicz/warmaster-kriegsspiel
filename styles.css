@@ -9,6 +9,7 @@
   --primary: #2563eb;
   --primary-fg: #ffffff;
   --warn: #f59e0b;
+  --warn-fg: #111827;
   --error: #ef4444;
   --success: #22c55e;
   --blue: #1d4ed8;
@@ -28,6 +29,7 @@
   --primary: #2563eb;
   --primary-fg: #ffffff;
   --warn: #b45309;
+  --warn-fg: #ffffff;
   --error: #dc2626;
   --success: #15803d;
   --blue: #1d4ed8;
@@ -137,6 +139,12 @@ button:focus-visible, select:focus-visible, input:focus-visible {
   inline-size: 1px;
   block-size: 24px;
   background: var(--border);
+}
+
+@media (max-width: 720px) {
+  .divider {
+    display: none;
+  }
 }
 
 .field-inline {
@@ -411,8 +419,10 @@ input[type="checkbox"] {
 }
 
 .dispatch-head {
-  min-block-size: 22px;
-  flex-wrap: nowrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  min-block-size: 36px;
 }
 
 .status-banner {
@@ -423,9 +433,10 @@ input[type="checkbox"] {
 
 .dispatch-log {
   display: grid;
+  align-content: start;
   gap: 4px;
   font-size: 12px;
-  max-block-size: 160px;
+  block-size: 160px;
   overflow-y: auto;
   scrollbar-gutter: stable;
   padding-inline-end: 4px;
@@ -488,7 +499,7 @@ input[type="checkbox"] {
   padding: 0 5px;
   border-radius: 4px;
   background: var(--warn);
-  color: #111827;
+  color: var(--warn-fg);
   font-size: 10px;
   font-weight: 700;
 }
