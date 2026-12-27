@@ -1129,6 +1129,9 @@ function renderCanvas() {
     ctx.restore();
   }
 
+  // Collect all labels for pass-2 de-collided rendering on top of circles
+  const pendingTags = [];
+
   // Enemy Sightings & Ghost Markers
   if (visibleSide) {
     for (const [, info] of Object.entries(state.intel[visibleSide])) {
@@ -1149,15 +1152,15 @@ function renderCanvas() {
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText(info.live && info.level === "confirmed" ? "!" : "?", px, py);
+      ctx.restore();
       const label = info.live
         ? (info.level === "confirmed" ? `${info.estPts} (${info.heading})` : `Dust: ${info.estPts}`)
         : `Ghost D${info.day} ${String(info.hour).padStart(2, "0")}h: ${info.estPts}`;
-      drawMapTag(px, py + 21, label, info.live ? "rgba(15,23,42,0.88)" : "rgba(30,30,36,0.75)", "#f8fafc");
-      ctx.restore();
+      pendingTags.push({ x: px, y: py + 22, text: label, bg: info.live ? "rgba(15,23,42,0.88)" : "rgba(30,30,36,0.75)", fg: "#f8fafc", prio: 1 });
     }
   }
 
-  // Column Tokens
+  // Pass 1: Column Token Circles
   for (const col of state.columns) {
     if (visibleSide && col.side !== visibleSide) continue;
     const px = col.x * cssW, py = col.y * cssH;
@@ -1180,12 +1183,19 @@ function renderCanvas() {
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText((eff / 1000).toFixed(1) + "k", px, py);
+    ctx.restore();
 
     const sp = columnTotalSP(col);
     const modeTag = col.posture === "forced" ? "BLIND" : `${sp}SP`;
     const tag = `${col.name.split(" ")[0]} · ${modeTag}${col.pinnedBy ? " · PINNED" : ""}${col.exhausted ? " [EXH]" : ""}`;
-    drawMapTag(px, py + 22, tag, col.pinnedBy ? "rgba(180, 83, 9, 0.92)" : col.posture === "forced" ? "rgba(120, 53, 15, 0.90)" : "rgba(15, 23, 42, 0.86)", "#f8fafc");
-    ctx.restore();
+    pendingTags.push({
+      x: px,
+      y: py + 22,
+      text: tag,
+      bg: col.pinnedBy ? "rgba(180, 83, 9, 0.94)" : col.posture === "forced" ? "rgba(120, 53, 15, 0.92)" : "rgba(15, 23, 42, 0.88)",
+      fg: "#f8fafc",
+      prio: isSel ? 3 : 2
+    });
   }
 
   const activeClash = state.pendingPin || state.pendingEncounter;
@@ -1197,8 +1207,35 @@ function renderCanvas() {
     ctx.beginPath(); ctx.arc(px, py, 26, 0, Math.PI * 2);
     ctx.strokeStyle = state.pendingPin ? "#ef4444" : "#f59e0b";
     ctx.lineWidth = 3; ctx.setLineDash([6, 4]); ctx.stroke();
-    drawMapTag(px, py - 28, state.pendingPin ? "⚠ PINNED (5 km ZOC)" : `⚔ ${state.pendingEncounter.scenario}`, state.pendingPin ? "#b91c1c" : "#b45309", "#ffffff");
     ctx.restore();
+    pendingTags.push({
+      x: px,
+      y: py - 34,
+      text: state.pendingPin ? "⚠ PINNED (5 km ZOC)" : `⚔ ${state.pendingEncounter.scenario}`,
+      bg: state.pendingPin ? "#b91c1c" : "#b45309",
+      fg: "#ffffff",
+      prio: 4
+    });
+  }
+
+  // Pass 2: De-collided Map Tags drawn above all tokens
+  const placedBoxes = [];
+  ctx.font = "600 11px system-ui, sans-serif";
+  pendingTags.sort((a, b) => b.prio - a.prio);
+  for (const tag of pendingTags) {
+    const tw = ctx.measureText(tag.text).width + 10;
+    const th = 18;
+    const rx = Math.max(4, Math.min(cssW - tw - 4, tag.x - tw / 2));
+    let ry = Math.max(4, Math.min(cssH - th - 44, tag.y - th / 2));
+    // Nudge vertically if colliding with an already placed tag
+    for (let attempt = 0; attempt < 6; attempt++) {
+      const hit = placedBoxes.some(b => rx < b.x + b.w + 2 && rx + tw + 2 > b.x && ry < b.y + b.h + 2 && ry + th + 2 > b.y);
+      if (!hit) break;
+      const step = (attempt % 2 === 0 ? 1 : -1) * (Math.floor(attempt / 2) + 1) * (th + 3);
+      ry = Math.max(4, Math.min(cssH - th - 44, (tag.y - th / 2) + step));
+    }
+    placedBoxes.push({ x: rx, y: ry, w: tw, h: th });
+    drawMapTagBox(rx, ry, tw, th, tag.text, tag.bg, tag.fg);
   }
 
   if (state.rulerMode && state.rulerStart && state.rulerEnd) {
@@ -1238,13 +1275,9 @@ function renderCanvas() {
   ctx.restore();
 }
 
-function drawMapTag(x, y, text, bg, fg) {
+function drawMapTagBox(rx, ry, tw, th, text, bg, fg) {
   ctx.save();
   ctx.font = "600 11px system-ui, sans-serif";
-  const tw = ctx.measureText(text).width + 10;
-  const th = 18;
-  const rx = Math.max(4, Math.min((canvas.clientWidth || 800) - tw - 4, x - tw / 2));
-  const ry = Math.max(4, y - th / 2);
   ctx.fillStyle = bg;
   ctx.beginPath(); ctx.roundRect(rx, ry, tw, th, 4); ctx.fill();
   ctx.fillStyle = fg;
@@ -1254,9 +1287,33 @@ function drawMapTag(x, y, text, bg, fg) {
   ctx.restore();
 }
 
+function drawMapTag(x, y, text, bg, fg) {
+  ctx.save();
+  ctx.font = "600 11px system-ui, sans-serif";
+  const tw = ctx.measureText(text).width + 10;
+  const th = 18;
+  const rx = Math.max(4, Math.min((canvas.clientWidth || 800) - tw - 4, x - tw / 2));
+  const ry = Math.max(4, y - th / 2);
+  drawMapTagBox(rx, ry, tw, th, text, bg, fg);
+  ctx.restore();
+}
+
 // =========================================================================
 // Sidebar DOM Rendering
 // =========================================================================
+const contactDialog = document.getElementById("contactDialog");
+
+function syncContactDialog() {
+  const hasModal = Boolean(state.pendingPin || state.pendingEncounter);
+  contactDialog.classList.toggle("is-alert", Boolean(state.pendingPin));
+  contactDialog.classList.toggle("is-warn", Boolean(!state.pendingPin && state.pendingEncounter));
+  if (hasModal && !contactDialog.open) {
+    contactDialog.showModal();
+  } else if (!hasModal && contactDialog.open) {
+    contactDialog.close();
+  }
+}
+
 function renderAll() {
   document.getElementById("clockBadge").textContent = `Day ${state.day} · ${String(state.hour).padStart(2, "0")}:00`;
   document.getElementById("hourBar").style.inlineSize = `${(state.hour / 24) * 100}%`;
@@ -1265,6 +1322,7 @@ function renderAll() {
   updatePlayButton();
   renderPinCard();
   renderEncounter();
+  syncContactDialog();
   renderColumnList();
   renderInspector();
   renderLogs();
@@ -1283,7 +1341,7 @@ function renderPinCard() {
   }
   card.classList.remove("is-hidden");
   banner.className = "status-banner tone-alert";
-  banner.textContent = `⚠ 5 km ZOC Pin at ${String(pin.hour).padStart(2, "0")}:00 — Choose Actions`;
+  banner.textContent = "⚠ ZOC Pin";
 
   const actions = [
     { k: "battle", label: "Give Battle" },
@@ -1349,11 +1407,11 @@ function renderEncounter() {
   }
   card.classList.remove("is-hidden");
   banner.className = "status-banner tone-warn";
-  banner.textContent = "⚔ Active WMR Battle — Record Tabletop Result";
+  banner.textContent = "⚔ Active Battle";
   const { blue, red } = enc.clash;
 
   function forceBox(title, col, pts, rawPts, edge, waves) {
-    return el("div", { className: "box-inset" }, [
+    return el("div", { className: "box-inset force-card" }, [
       el("div", { className: "strong", text: `${title} (${pts} pts)${rawPts > pts ? " *" : ""}${col.exhausted ? " [−1 BP]" : ""}` }),
       el("div", { className: "muted", text: `Edge: ${edge} · ${col.general}` }),
       el("div", { className: "muted", text: `Locked Scouts: ${col.scouts.map(k => SCOUT_CATALOG[k].label).join(", ") || "None"}` }),
@@ -1392,7 +1450,7 @@ function renderEncounter() {
       el("span", { className: "clock-pill mono", text: `${enc.ratio}:1` })
     ]),
     el("div", { className: "muted", text: enc.missionSummary }),
-    el("div", { className: "grid-2" }, [
+    el("div", { className: "force-grid" }, [
       forceBox("Order", blue, enc.bluePts, enc.rawBluePts, enc.blueEdge, enc.blueWaves),
       forceBox("Chaos", red, enc.redPts, enc.rawRedPts, enc.redEdge, enc.redWaves)
     ]),
@@ -1714,12 +1772,17 @@ function loadPreset(presetName = "standard") {
 
 document.getElementById("mapSelect").addEventListener("change", e => { state.mapId = e.target.value; loadPreset("standard"); });
 document.getElementById("scaleSlider").addEventListener("input", e => { state.mapWidthKm = parseInt(e.target.value, 10); updateIntelligence(); renderAll(); });
-document.querySelectorAll(".view-btn").forEach(btn => {
+document.querySelectorAll(".view-btn[data-view]").forEach(btn => {
   btn.addEventListener("click", () => {
     state.view = btn.dataset.view;
-    document.querySelectorAll(".view-btn").forEach(b => b.classList.toggle("is-active", b === btn));
+    document.querySelectorAll(".view-btn[data-view]").forEach(b => b.classList.toggle("is-active", b === btn));
     renderAll();
   });
+});
+
+// Prevent Escape from silently dismissing an unresolved Pin/Encounter without choice; allow inspecting map via button if needed
+contactDialog.addEventListener("cancel", e => {
+  e.preventDefault();
 });
 document.getElementById("toggleGrid").addEventListener("change", e => { state.showGrid = e.target.checked; renderCanvas(); });
 document.getElementById("toggleRoads").addEventListener("change", e => { state.showRoads = e.target.checked; renderCanvas(); });

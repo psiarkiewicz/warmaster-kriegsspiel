@@ -6,15 +6,15 @@
   --border: #2c3445;
   --text: #eef2f7;
   --muted: #94a3b8;
-  --primary: #3b82f6;
+  --primary: #2563eb;
   --primary-fg: #ffffff;
   --warn: #f59e0b;
   --error: #ef4444;
   --success: #22c55e;
   --blue: #1d4ed8;
-  --blue-soft: #3b82f6;
+  --blue-soft: #2563eb;
   --red: #b91c1c;
-  --red-soft: #ef4444;
+  --red-soft: #dc2626;
 }
 
 :root[data-theme="light"] {
@@ -152,6 +152,14 @@ button:focus-visible, select:focus-visible, input:focus-visible {
   border-radius: 6px;
   padding: 4px 8px;
   font-size: 12px;
+  inline-size: 100%;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+}
+
+.header-bar .control,
+.tick-strip .control {
+  inline-size: auto;
 }
 
 .control-sm {
@@ -402,12 +410,24 @@ input[type="checkbox"] {
   color: var(--muted);
 }
 
+.dispatch-head {
+  min-block-size: 22px;
+  flex-wrap: nowrap;
+}
+
+.status-banner {
+  font-size: 12px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
 .dispatch-log {
   display: grid;
   gap: 4px;
   font-size: 12px;
   max-block-size: 160px;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   padding-inline-end: 4px;
 }
 
@@ -473,9 +493,14 @@ input[type="checkbox"] {
   font-weight: 700;
 }
 
+.inspector-card {
+  container-type: inline-size;
+}
+
 .inspector-card, .pin-stack, .enc-stack {
   display: grid;
   gap: 10px;
+  min-inline-size: 0;
 }
 
 .insp-head {
@@ -517,6 +542,40 @@ input[type="checkbox"] {
   gap: 8px;
 }
 
+@container (max-width: 390px) {
+  .inspector-card .grid-2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.force-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  align-items: stretch;
+}
+
+@media (max-width: 560px) {
+  .force-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.force-card {
+  display: grid;
+  grid-template-rows: subgrid;
+  grid-row: span 4;
+  gap: 4px;
+  align-content: start;
+}
+
+@media (max-width: 560px) {
+  .force-card {
+    grid-template-rows: auto;
+    grid-row: auto;
+  }
+}
+
 .grid-3 {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -533,6 +592,7 @@ input[type="checkbox"] {
   display: grid;
   gap: 4px;
   font-size: 12px;
+  min-inline-size: 0;
 }
 
 .box-inset {
@@ -622,8 +682,9 @@ input[type="checkbox"] {
 .btn-draw { padding: 5px 4px; }
 
 /* Dialog */
-.rules-dialog {
-  max-inline-size: 620px;
+.rules-dialog,
+.contact-dialog {
+  max-inline-size: 640px;
   inline-size: calc(100% - 24px);
   background: var(--surface);
   color: var(--text);
@@ -632,8 +693,21 @@ input[type="checkbox"] {
   padding: 0;
 }
 
-.rules-dialog::backdrop {
-  background: rgba(0, 0, 0, 0.65);
+.contact-dialog.is-alert {
+  border: 2px solid var(--error);
+}
+
+.contact-dialog.is-warn {
+  border: 2px solid var(--warn);
+}
+
+.dialog-panel {
+  padding: 14px 16px;
+}
+
+.rules-dialog::backdrop,
+.contact-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.62);
 }
 
 .dialog-head {
