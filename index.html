@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="referrer" content="no-referrer" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none';" />
-  <title>Warmaster Revolution — Kriegsspiel Campaign Sandbox</title>
+  <title>Warmaster Revolution — Kriegsspiel Campaign Sandbox v1.1</title>
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
@@ -14,8 +14,8 @@
     <header class="card header-bar">
       <div class="header-group">
         <div class="brand">
-          <h1>WMR Kriegsspiel Sandbox <span class="badge-ver">v0.4</span></h1>
-          <p class="subtitle">Continuous km map · 24h Ticks · 5 km ZOC Pinning · 1,000 pt Min · Locked Scouts</p>
+          <h1>WMR Kriegsspiel Sandbox <span class="badge-ver">v1.1</span></h1>
+          <p class="subtitle">Road Corridors (0.5×) · Racial Terrain · 4 Postures · 24h Ticks · 5 km ZOC · Locked Scouts</p>
         </div>
         <div class="divider" aria-hidden="true"></div>
         <label class="field-inline">
@@ -59,15 +59,19 @@
               <input id="toggleGrid" type="checkbox" checked />
               <span>10 km Grid</span>
             </label>
+            <label class="check-item" title="Highlight traced Road (0.5x) and Mountain Pass (1.5x) corridors">
+              <input id="toggleRoads" type="checkbox" checked />
+              <span>Roads &amp; Passes</span>
+            </label>
             <label class="check-item" title="Show each column's 5 km Zone of Control (Pinning) ring">
               <input id="toggleZoc" type="checkbox" checked />
               <span>5 km ZOC</span>
             </label>
-            <label class="check-item" title="Show terrain-clipped scouting LOS polygons">
+            <label class="check-item" title="Show terrain-clipped scouting LOS polygons (collapsed to 2.5 km during Forced March)">
               <input id="toggleAllLos" type="checkbox" checked />
               <span>LOS Cones</span>
             </label>
-            <label class="check-item" title="Tint Forest (-50% LOS, 2x march), Mountains (-75% LOS, 4x march), and Water">
+            <label class="check-item" title="Tint Forest (3x march, -50% LOS), Marsh (3x), Mountains (Impassable, -75% LOS)">
               <input id="toggleTerrain" type="checkbox" />
               <span>Terrain Zones</span>
             </label>
@@ -80,8 +84,8 @@
             <span class="muted">Presets:</span>
             <button type="button" data-preset="standard" class="btn btn-chip preset-btn">2k/2k/1k</button>
             <button type="button" data-preset="balanced" class="btn btn-chip preset-btn">1.5k/1.5k/2k</button>
-            <button type="button" data-preset="pursuit" class="btn btn-chip preset-btn">Demo: Chase &amp; Pin</button>
-            <button type="button" data-preset="ambush" class="btn btn-chip preset-btn">Demo: Clash</button>
+            <button type="button" data-preset="pursuit" class="btn btn-chip preset-btn">Demo: Highway Chase</button>
+            <button type="button" data-preset="ambush" class="btn btn-chip preset-btn">Demo: Forest Flank</button>
           </div>
         </div>
 
@@ -107,11 +111,13 @@
           <canvas id="mapCanvas" class="map-canvas"></canvas>
 
           <div class="map-status">
-            <span id="hoverTelemetry" class="mono">Click a column to select · Click map to plot its daily march order</span>
+            <span id="hoverTelemetry" class="mono">Click map to plot · Shift+Click to chain road waypoints</span>
             <span class="legend">
-              <span class="legend-item"><span class="swatch swatch-open"></span>Open (1×)</span>
-              <span class="legend-item"><span class="swatch swatch-forest"></span>Forest (2× / −50% LOS)</span>
-              <span class="legend-item"><span class="swatch swatch-mtn"></span>Mtn (4× / −75% LOS)</span>
+              <span class="legend-item"><span class="swatch swatch-road"></span>Road (0.5×)</span>
+              <span class="legend-item"><span class="swatch swatch-pass"></span>Pass (1.5×)</span>
+              <span class="legend-item"><span class="swatch swatch-forest"></span>Forest (3× / −50% LOS)</span>
+              <span class="legend-item"><span class="swatch swatch-marsh"></span>Marsh (3×)</span>
+              <span class="legend-item"><span class="swatch swatch-mtn"></span>Mtn (Impass. / −75% LOS)</span>
             </span>
           </div>
         </div>
@@ -146,16 +152,17 @@
   <!-- Native HTML <dialog> Rules Quick-Reference -->
   <dialog id="rulesDialog" class="rules-dialog">
     <div class="dialog-head">
-      <h2>WMR Kriegsspiel — Quick Rules Summary (v0.4)</h2>
+      <h2>WMR Kriegsspiel — Quick Rules Summary (v1.1)</h2>
       <button type="button" id="closeRulesBtn" class="btn btn-ghost">Close</button>
     </div>
     <div class="dialog-body">
       <ul>
-        <li><strong>Fixed Force Pool, No 4X Snowball:</strong> Each side commands <code>5,000 pts</code> split freely into columns (minimum <code>1,000 pts</code>). Columns are point budgets—build any legal WMR army list right before battle, except for your <strong>Locked Generals</strong> and <strong>Locked Scout Units</strong>.</li>
-        <li><strong>Locked Scouts &amp; Diminishing LOS:</strong> Commit real scout units (e.g., Harpies <code>2 SP</code>, Marauder Horse / Pistoliers <code>2 SP</code>, Rangers <code>1 SP</code>) to generate sight range. Those exact units must be fielded and act as tabletop scouts. Per cardinal direction (N/S/E/W): <code>+20 / +15 / +10 / +5 km</code> (max <code>50 km</code>); spread 360° in <code>1/4</code> steps (<code>5 / 3.75 / 2.5 / 1.25 km</code> per SP).</li>
-        <li><strong>Terrain Impact:</strong> Open ground = <code>20 km/day</code> march, <code>100%</code> LOS. Forest = <code>2×</code> march cost, <code>−50%</code> LOS. Mountains = <code>4×</code> march cost, <code>−75%</code> LOS.</li>
-        <li><strong>24-Hour Ticks &amp; 5 km ZOC Pinning:</strong> Days resolve hour-by-hour so faster columns overtake slower ones mid-day. Entering within <code>5 km</code> of an enemy immediately <strong>Pins</strong> both forces; commanders must choose <strong>Give Battle</strong>, <strong>Withdraw</strong>, or <strong>Fortify</strong>.</li>
-        <li><strong>Playable Asymmetric Battles (≤ 2:1 Cap):</strong> No tabletop game exceeds <code>2:1</code>. Marching columns arrive in <strong>Staggered Waves</strong> (<code>Forced March</code> adds <code>+1</code> turn delay), superior scouting grants <strong>Refuse Battle</strong> / deployment choice, and nearby friendly columns within <code>18 km</code> converge onto their true compass flank edge on Turns <code>2–4</code>.</li>
+        <li><strong>Fixed Force Pool, No 4X Snowball:</strong> Each side commands <code>5,000 pts</code> split into columns (<code>≥ 1,000 pts</code> minimum). Build any legal WMR army list right before battle, except for <strong>Locked Generals</strong> and <strong>Locked Scout Units</strong>.</li>
+        <li><strong>Predictable Terrain Corridors (20 km/day Open Base):</strong> <code>Road 0.5×</code> (<code>40 km/day</code>), <code>Open 1.0×</code> (<code>20 km/day</code>), <code>Rough / Mountain Pass 1.5×</code> (<code>13.3 km/day</code>), <code>Forest / Marsh 3.0×</code> (<code>6.7 km/day</code>), <code>Mountains Impassable</code>. <em>Tip: Shift+Click to chain waypoints along curving roads!</em></li>
+        <li><strong>Racial Terrain Traits:</strong> <strong>Wood Elves / Beastmen</strong> move <code>1.0×</code> in Forests (but <code>1.0×</code> on Roads, no wagons); <strong>Dwarfs / Orcs</strong> cross Mountains at <code>1.5×</code> (but <code>0.8×</code> on Roads); <strong>Lizardmen / Undead</strong> cross Marsh at <code>1.5×</code>.</li>
+        <li><strong>4 Daily Postures:</strong> <strong>March</strong> (default, <code>20 km</code> base, active screens &amp; pickets, <code>75%</code> T1 deploy), <strong>Forced March</strong> (<code>30 km</code> base / <code>60 km</code> on roads, <strong>NO screens/pickets</strong> — blind <code>2.5 km</code> LOS &amp; vulnerable to <strong>Ambush</strong> +1 turn wave delay!), <strong>Fortify / Hold</strong> (<code>0 km</code>, <code>100%</code> T1 + rallies), <strong>Withdraw / Screen</strong> (breaks <code>5 km</code> ZOC).</li>
+        <li><strong>Locked Scouts &amp; Diminishing LOS:</strong> Commit real scout units (Harpies <code>2 SP</code>, Marauder Horse / Pistoliers <code>2 SP</code>, Rangers <code>1 SP</code>). Per direction: <code>+20 / +15 / +10 / +5 km</code> (max <code>50 km</code>); 360° in <code>1/4</code> steps. Forest cuts LOS <code>−50%</code>, Mountains <code>−75%</code>.</li>
+        <li><strong>24-Hour Ticks, 5 km ZOC Pinning &amp; ≤ 2:1 Cap:</strong> Entering within <code>5 km</code> Pins both forces (choose <strong>Give Battle</strong>, <strong>Withdraw</strong>, or <strong>Fortify</strong>). Tabletop battles never exceed <code>2:1</code>, with Staggered March Waves and Converging Columns arriving on true compass flank edges Turns <code>2–4</code>.</li>
       </ul>
     </div>
   </dialog>

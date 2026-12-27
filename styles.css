@@ -377,8 +377,11 @@ input[type="checkbox"] {
   display: inline-block;
 }
 
+.swatch-road { background: #eab308; }
+.swatch-pass { background: #f97316; }
 .swatch-open { background: #d9b976; }
 .swatch-forest { background: #2f8548; }
+.swatch-marsh { background: #14b8a6; }
 .swatch-mtn { background: #8b6ba8; }
 
 /* Dispatch Log */
